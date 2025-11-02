@@ -48,7 +48,7 @@ module "sns" {
 
 resource "aws_sqs_queue_policy" "allow_sns_publish" {
   queue_url = module.sqs.queue_url
-  policy    = templatefile("${path.module}/policies/sqs-queue-policy.json", {
+  policy = templatefile("${path.module}/policies/sqs-queue-policy.json", {
     SQS_QUEUE_ARN = module.sqs.queue_arn
     SNS_TOPIC_ARN = module.sns.topic_arn
   })

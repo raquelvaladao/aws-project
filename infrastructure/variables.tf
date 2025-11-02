@@ -14,3 +14,9 @@ variable "account_id" {
   type        = string
   description = "AWS Account ID"
 }
+
+variable "username" {
+  type        = string
+  default     = "admin"
+  description = "Master username for the RDS instance"
+}
