@@ -13,6 +13,25 @@ resource "aws_iam_role" "glue_job_role" {
   })
 }
 
+resource "aws_iam_role_policy" "glue_secrets_access" {
+  role = aws_iam_role.glue_job_role.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = [
+          "secretsmanager:GetSecretValue",
+          "secretsmanager:DescribeSecret"
+        ]
+        Resource = aws_secretsmanager_secret.rds_credentials.arn
+      }
+    ]
+  })
+}
+
+
 resource "aws_iam_role_policy" "glue_job_policy" {
   name = "glue-job-contrato-policy"
   role = aws_iam_role.glue_job_role.id
@@ -31,7 +50,9 @@ resource "aws_iam_role_policy" "glue_job_policy" {
         ],
         Resource : [
           "arn:aws:s3:::${aws_s3_bucket.glue_script_bucket.bucket}",
-          "arn:aws:s3:::${aws_s3_bucket.glue_script_bucket.bucket}/*"
+          "arn:aws:s3:::${aws_s3_bucket.glue_script_bucket.bucket}/*",
+          "arn:aws:s3:::${aws_s3_bucket.pending_files.bucket}",
+          "arn:aws:s3:::${aws_s3_bucket.pending_files.bucket}/*"
         ]
       },
 
@@ -65,6 +86,41 @@ resource "aws_iam_role_policy" "glue_job_policy" {
   })
 }
 
+# connection (rds az)
+resource "aws_iam_policy" "glue_ec2_describe_policy" {
+  name        = "GlueEC2DescribePolicy"
+  description = "Permissões EC2 necessárias para Glue executar DescribeSubnets e outras chamadas de leitura."
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "ec2:DescribeSubnets",
+          "ec2:DescribeSecurityGroups",
+          "ec2:DescribeRouteTables",
+          "ec2:DescribeVpcEndpoints",
+          "ec2:DescribeVpcs",
+          "ec2:CreateNetworkInterface",
+          "ec2:DescribeNetworkInterfaces",
+          "ec2:DeleteNetworkInterface",
+          "ec2:AttachNetworkInterface",
+          "ec2:CreateTags",
+          "cloudwatch:PutMetricData"
+        ]
+        Resource = "*"
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "attach_glue_ec2_describe" {
+  role       = "ssc-icmc-glue-job-contrato-role"
+  policy_arn = aws_iam_policy.glue_ec2_describe_policy.arn
+}
+
+
 ##########################################################
 # UPLOAD DO SCRIPT LOCAL PARA S3
 ##########################################################
@@ -84,6 +140,7 @@ resource "aws_s3_object" "glue_script" {
   source = "${path.module}/scripts/glue_job_contrato.py"
 
   etag = filemd5("${path.module}/scripts/glue_job_contrato.py")
+  depends_on = [aws_s3_bucket.glue_script_bucket]
 }
 
 resource "aws_glue_job" "contrato_job" {
@@ -97,7 +154,7 @@ resource "aws_glue_job" "contrato_job" {
   }
 
   default_arguments = {
-    "--SECRET_ARN"                       = aws_db_instance.contrato_rds.master_user_secret[0].secret_arn
+    "--SECRET_ARN"                       = aws_secretsmanager_secret.rds_credentials.arn
     "--S3_TARGET"                        = "s3://${aws_s3_bucket.pending_files.bucket}/contratos/"
     "--job-language"                     = "python"
     "--enable-metrics"                   = "true"

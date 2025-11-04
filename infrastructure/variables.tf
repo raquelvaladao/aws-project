@@ -17,6 +17,6 @@ variable "account_id" {
 
 variable "username" {
   type        = string
-  default     = "admin"
+  default     = "sccadmin"
   description = "Master username for the RDS instance"
 }

@@ -2,6 +2,21 @@ resource "aws_secretsmanager_secret" "rds_credentials" {
   name = "rds/contrato/credentials"
 }
 
+resource "aws_secretsmanager_secret_version" "rds_credentials_version" {
+  secret_id = aws_secretsmanager_secret.rds_credentials.id
+
+  secret_string = jsonencode({
+    username = var.username
+    password = jsondecode(data.aws_secretsmanager_secret_version.rds_master_secret.secret_string).password
+    host     = aws_db_instance.contrato_rds.address
+    port     = aws_db_instance.contrato_rds.port
+    dbname   = aws_db_instance.contrato_rds.db_name
+  })
+
+  depends_on = [aws_db_instance.contrato_rds]
+}
+
+
 resource "aws_db_instance" "contrato_rds" {
   identifier        = "contrato-db"
   engine            = "postgres"
@@ -23,11 +38,12 @@ resource "aws_db_instance" "contrato_rds" {
   }
 }
 
+# connection w/ pass 
 resource "aws_glue_connection" "rds_connection" {
   name = "rds-contrato-connection"
 
   connection_properties = {
-    JDBC_CONNECTION_URL = "jdbc:postgresql://${local.rds_credentials.host}:${local.rds_credentials.port}/${local.rds_credentials.dbname}"
+    JDBC_CONNECTION_URL = "jdbc:postgresql://${aws_db_instance.contrato_rds.address}:${aws_db_instance.contrato_rds.port}/${aws_db_instance.contrato_rds.db_name}"
     USERNAME            = local.rds_credentials.username
     PASSWORD            = local.rds_credentials.password
   }
@@ -38,3 +54,4 @@ resource "aws_glue_connection" "rds_connection" {
     subnet_id              = null
   }
 }
+//Successfully created VPC endpoint

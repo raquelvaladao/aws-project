@@ -1,6 +1,7 @@
 import sys
 import json
 import boto3
+import logging
 
 from awsglue.utils import getResolvedOptions
 from awsglue.context import GlueContext
@@ -16,12 +17,12 @@ args = getResolvedOptions(sys.argv, [
 sc = SparkContext()
 glueContext = GlueContext(sc)
 spark = glueContext.spark_session
+logger = glueContext.get_logger()
 
 job = Job(glueContext)
 job.init(args["JOB_NAME"], args)
 
-
-print("Loading credentials from Secrets Manager...")
+logger.info("Loading credentials from Secrets Manager...")
 
 secrets_client = boto3.client("secretsmanager")
 
@@ -39,9 +40,9 @@ password = creds["password"]
 
 jdbc_url = f"jdbc:postgresql://{host}:{port}/{dbname}"
 
-print(f"Connecting to RDS {host}:{port}/{dbname}")
+logger.info(f"Connecting to RDS {host}:{port}/{dbname}")
 
-print("Reading table 'contrato' from PostgreSQL...")
+logger.info("Reading table 'contrato' from PostgreSQL...")
 
 df = (
     spark.read
@@ -54,18 +55,25 @@ df = (
         .load()
 )
 
-print(f"Read {df.count()} records from contrato.")
+count = df.count()
+logger.info(f"Read {count} records from contrato.")
+
+
+########################################
+#  ENRIQUECIMENTO DE DADOS #############
+########################################
 
 
 s3_target = args["S3_TARGET"]
-print(f"Writing data to S3: {s3_target}")
+logger.info(f"Writing data to S3: {s3_target}")
 
 (
     df.write
-      .mode("overwrite")
-      .parquet(s3_target)
+      .format("json") \
+      .mode("append") \
+      .save(s3_target)
 )
 
-print("Write completed successfully.")
+logger.info("Write completed successfully.")
 
 job.commit()
