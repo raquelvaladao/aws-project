@@ -37,4 +37,6 @@ override.tf.json
 terraform.rc
 
 *.hcl
+*.zip
+*.7z
 infrastructure/pl
