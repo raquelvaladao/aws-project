@@ -54,4 +54,3 @@ resource "aws_glue_connection" "rds_connection" {
     subnet_id              = null
   }
 }
-//Successfully created VPC endpoint
